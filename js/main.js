@@ -38,6 +38,7 @@ window.onbeforeunload = function() {
  */
 function Restart(){
     document.getElementById("Accuracy").innerHTML = "<a>Not yet Calibrated</a>";
+    localStorage.removeItem('webgazer_calibrated');
     webgazer.clearData();
     ClearCalibration();
     PopUpInstruction();

@@ -120,8 +120,27 @@ function calPointClick(node) {
         var canvas = document.getElementById("plotting_canvas");
         canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
 
-        // Calculate the accuracy
-        calcAccuracy();
+        // Mark calibration as complete
+        localStorage.setItem('webgazer_calibrated', 'true');
+
+        // Show completion dialog
+        swal({
+            title: "Calibration Complete",
+            text: "Your eye tracker has been calibrated. Choose what to do next.",
+            buttons: {
+                cancel: { text: "Home", value: "home" },
+                confirm: { text: "Accuracy Test", value: "accuracy" },
+                collect: { text: "采集", value: "collect" }
+            }
+        }).then((choice) => {
+            if (choice === 'accuracy') {
+                window.location.href = './accuracy.html';
+            } else if (choice === 'collect') {
+                window.location.href = './collect.html';
+            } else {
+                window.location.href = './index.html';
+            }
+        });
     }
 }
 
