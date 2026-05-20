@@ -6,6 +6,7 @@
     <link rel="stylesheet" type="text/css" href="./css/style.css">
     <link rel="stylesheet" href="./node_modules/bootstrap/dist/css/bootstrap.min.css">
     <script src="./webgazer.js"></script>
+    <script src="./node_modules/heatmap.js/build/heatmap.min.js"></script>
     <style>
         #webgazerVideoContainer {
             display: none !important;
@@ -54,6 +55,13 @@
             background: #999;
             cursor: not-allowed;
         }
+        #heatmapContainer {
+            z-index: 5;
+            position: fixed;
+            top: 0;
+            left: 0;
+            pointer-events: none;
+        }
         #backBtn {
             position: fixed;
             top: 10px;
@@ -81,6 +89,7 @@
     <button id="startBtn">开始采集</button>
 
     <div id="imageContainer"></div>
+    <div id="heatmapContainer"></div>
 
     <script src="./node_modules/sweetalert/dist/sweetalert.min.js"></script>
     <script src="./js/collect.js"></script>

@@ -30,7 +30,6 @@
 *.cpuprofile
 dist/
 node_modules/
-Images/
 www/node_modules/
 www/data/src/WebGazerETRA2018Dataset_Release20180420/
 www/data/src/P*/

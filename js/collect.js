@@ -5,14 +5,31 @@ var DISPLAY_SECONDS = 3;
 var isCollecting = false;
 var collectedGazePoints = [];
 
+// ── Heatmap ────────────────────────────────────────────────────────
+var HEATMAP_CONFIG = {
+    radius: 50,
+    maxOpacity: .5,
+    minOpacity: 0,
+    blur: .75
+};
+var heatmapInstance = null;
+var heatmapOffsetX = 0;
+var heatmapOffsetY = 0;
+var lastTime = null;
+var lastGaze = null;
+
 // ── WebGazer initialization ──────────────────────────────────────
 
 window.onload = async function () {
     await webgazer
         .setRegression('ridge')
         .setGazeListener(function (data) {
-            if (isCollecting && data) {
-                collectedGazePoints.push({ x: data.x, y: data.y });
+            if (data && typeof data.x === 'number' && typeof data.y === 'number' &&
+                isFinite(data.x) && isFinite(data.y)) {
+                if (isCollecting) {
+                    collectedGazePoints.push({ x: data.x, y: data.y });
+                    feedHeatmap(data);
+                }
             }
         })
         .saveDataAcrossSessions(true)
@@ -24,6 +41,9 @@ window.onload = async function () {
         .applyKalmanFilter(true);
 
     webgazer.removeMouseEventListeners();
+    document.addEventListener('click', function (event) {
+        webgazer.recordScreenPosition(event.clientX, event.clientY, 'click');
+    });
 
     var canvas = document.getElementById('plotting_canvas');
     canvas.width = window.innerWidth;
@@ -84,8 +104,16 @@ async function startCollection() {
         images: results
     };
 
+    var jsonStr = JSON.stringify(payload, null, 2);
+    var key = 'gaze_collection_' + payload.timestamp.replace(/[:.]/g, '-');
+    localStorage.setItem(key, jsonStr);
+    console.log('Saved payload to localStorage key:', key);
+
+    // Download JSON to local filesystem
+    downloadJSON(jsonStr, key + '.json');
+
     try {
-        var response = await fetch('http://127.0.0.1:8000/data', {
+        var response = await fetch('http://127.0.0.1:8000/predict', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
@@ -148,9 +176,14 @@ function showAndCollect(imageIndex) {
 
             collectedGazePoints = [];
             isCollecting = true;
+            createHeatmap(img, displayW, displayH);
+            lastTime = null;
+            lastGaze = null;
 
             sleep(DISPLAY_SECONDS * 1000).then(function () {
                 isCollecting = false;
+                destroyHeatmap();
+
                 var totalCollected = collectedGazePoints.length;
                 var validPoints = filterPointsInImage(collectedGazePoints, img);
 
@@ -190,6 +223,48 @@ function showAndCollect(imageIndex) {
         img.src = imagePath;
         document.getElementById('imageContainer').appendChild(img);
     });
+}
+
+// ── Heatmap helpers ────────────────────────────────────────────────
+
+function createHeatmap(imgElement, displayW, displayH) {
+    var container = document.getElementById('heatmapContainer');
+    var rect = imgElement.getBoundingClientRect();
+    container.style.left = rect.left + 'px';
+    container.style.top = rect.top + 'px';
+    container.style.width = displayW + 'px';
+    container.style.height = displayH + 'px';
+    heatmapOffsetX = rect.left;
+    heatmapOffsetY = rect.top;
+
+    var config = {};
+    for (var key in HEATMAP_CONFIG) {
+        config[key] = HEATMAP_CONFIG[key];
+    }
+    config.container = container;
+    heatmapInstance = h337.create(config);
+}
+
+function destroyHeatmap() {
+    if (heatmapInstance) {
+        document.getElementById('heatmapContainer').innerHTML = '';
+        heatmapInstance = null;
+    }
+}
+
+function feedHeatmap(data) {
+    if (!heatmapInstance) return;
+    var now = performance.now();
+    if (lastGaze && lastTime !== null) {
+        var duration = now - lastTime;
+        heatmapInstance.addData({
+            x: Math.floor(lastGaze.x - heatmapOffsetX),
+            y: Math.floor(lastGaze.y - heatmapOffsetY),
+            value: duration
+        });
+    }
+    lastGaze = data;
+    lastTime = now;
 }
 
 // ── Filter and map coordinates ───────────────────────────────────
@@ -235,6 +310,18 @@ function pickRandomIndices(count, total) {
 }
 
 // ── Utilities ────────────────────────────────────────────────────
+
+function downloadJSON(jsonStr, filename) {
+    var blob = new Blob([jsonStr], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+}
 
 function sleep(ms) {
     return new Promise(function (resolve) {
